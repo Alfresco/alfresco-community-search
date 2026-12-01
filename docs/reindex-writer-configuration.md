@@ -6,7 +6,8 @@ Each reindex / batch-indexing chunk is written to Elasticsearch by up to three l
 ## Selecting a strategy
 
 ```properties
-alfresco.reindex.writerMode=sequential   # sequential | concurrent | merged
+# sequential | concurrent | merged
+alfresco.reindex.writerMode=sequential
 ```
 
 | Strategy     | What runs per chunk                                                                                                                                                  |

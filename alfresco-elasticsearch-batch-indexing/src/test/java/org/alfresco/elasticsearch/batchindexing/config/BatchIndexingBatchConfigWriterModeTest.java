@@ -62,7 +62,7 @@ import org.alfresco.reindexing.writers.ElasticsearchPathWriter;
 import org.alfresco.reindexing.writers.ElasticsearchRepoEventItemWriter;
 
 /**
- * Community supports the sequential writer strategy only. Whatever strategy is configured, startup succeeds and the batch-indexing {@code writer} bean composes the sequential metadata, path and content writers; the merged writer is never composed even though it (and its dead-letter wiring) stays registered.
+ * Community runs sequential writers whatever writer mode is configured.
  */
 @DisplayName("Batch-indexing writer composition is sequential whatever writer mode is configured")
 // Asserts run inside the ApplicationContextRunner callback, which PMD cannot see.
@@ -76,7 +76,7 @@ class BatchIndexingBatchConfigWriterModeTest
                     "alfresco.reindex.pathIndexingEnabled=true",
                     "alfresco.reindex.contentIndexingEnabled=true");
 
-    /** Binds the batch-indexing application.properties shipped with the app, as an administrator would run it. */
+    /** Binds the shipped batch-indexing application.properties. */
     private final ApplicationContextRunner shippedConfigurationRunner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
             .withUserConfiguration(Binding.class);

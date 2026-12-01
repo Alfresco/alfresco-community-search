@@ -45,7 +45,7 @@ import org.alfresco.reindexing.config.ReindexingCoreProperties.WriterMode;
 
 class ReindexingCorePropertiesTest
 {
-    /** Stands in for an edition that supports every writer strategy (e.g. Enterprise). */
+    /** Supports every writer strategy, as Enterprise does. */
     private static final class AllWriterModesProperties extends ReindexingCoreProperties
     {
         @Override
@@ -168,7 +168,7 @@ class ReindexingCorePropertiesTest
     }
 
     /**
-     * The {@code writerMode} selector, when set, takes precedence over the legacy {@code writersConcurrentEnabled} / {@code writersMergedEnabled} booleans. When it is unset the booleans are consulted (merged wins over concurrent), and with neither set the mode is sequential. This keeps existing configurations working while providing a single place to pick a strategy. In an edition that supports every strategy the requested mode is also the effective one.
+     * The {@code writerMode} selector, when set, takes precedence over the legacy {@code writersConcurrentEnabled} / {@code writersMergedEnabled} booleans. When it is unset the booleans are consulted (merged wins over concurrent), and with neither set the mode is sequential. This keeps existing configurations working while providing a single place to pick a strategy.
      */
     @ParameterizedTest(name = "writerMode={0}, concurrent={1}, merged={2} -> requested={3}")
     @CsvSource(delimiter = '|', value = {
@@ -227,7 +227,7 @@ class ReindexingCorePropertiesTest
     }
 
     /**
-     * Community supports the sequential strategy only. Whether concurrent or merged is requested through the {@code writerMode} selector or the legacy booleans, the requested mode is still reported but every writer-strategy accessor resolves to sequential: no concurrency, no path upsert and no merged key.
+     * Community reports the requested mode but every writer-strategy accessor resolves to sequential.
      */
     @ParameterizedTest(name = "writerMode={0}, concurrent={1}, merged={2} -> requested={3}, effective=SEQUENTIAL")
     @CsvSource(delimiter = '|', value = {

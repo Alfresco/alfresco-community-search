@@ -99,8 +99,7 @@ public class ReindexingCoreProperties implements InitializingBean
     // Single selector for the writer strategy: sequential | concurrent | merged. This supersedes the
     // legacy writersConcurrentEnabled / writersMergedEnabled booleans. When left unset (the default) the
     // legacy booleans are still honoured for backward compatibility — see getRequestedWriterMode() — so
-    // existing configurations keep working unchanged; set this to pick a strategy explicitly. A strategy
-    // this edition does not support falls back to sequential — see getEffectiveWriterMode().
+    // existing configurations keep working unchanged; set this to pick a strategy explicitly.
     private WriterMode writerMode;
 
     // Log a per-writer timing summary once each step finishes.
@@ -128,7 +127,7 @@ public class ReindexingCoreProperties implements InitializingBean
     private Set<String> nonReadPermissions = Set.of();
 
     /**
-     * Logs the resolved writer strategy once, at startup, after the properties have been bound. When the requested strategy is not supported by this edition a single warning names the request and the fallback; startup always continues.
+     * Logs the writer strategy at startup, or a warning when the requested one is not supported and falls back.
      */
     @Override
     public void afterPropertiesSet()
@@ -147,7 +146,7 @@ public class ReindexingCoreProperties implements InitializingBean
     }
 
     /**
-     * The writer strategies this edition supports. Community supports {@link WriterMode#SEQUENTIAL} only; editions that ship more strategies widen the set by overriding this method. Deliberately not a JavaBean accessor, so it cannot be bound (and therefore cannot be widened) from configuration.
+     * The writer strategies this edition supports; Community supports {@link WriterMode#SEQUENTIAL} only. Not a JavaBean accessor, so it cannot be set from configuration.
      *
      * @return the supported writer modes
      */
@@ -157,7 +156,7 @@ public class ReindexingCoreProperties implements InitializingBean
     }
 
     /**
-     * Resolves the writer strategy the configuration asks for, from the single {@code writerMode} selector, falling back to the legacy {@code writersMergedEnabled} / {@code writersConcurrentEnabled} booleans when {@code writerMode} is not set. Precedence is: explicit {@code writerMode} &gt; merged boolean &gt; concurrent boolean &gt; {@link WriterMode#SEQUENTIAL}. The requested strategy is not necessarily the one that runs; see {@link #getEffectiveWriterMode()}.
+     * The writer strategy the configuration asks for. Precedence: {@code writerMode} &gt; {@code writersMergedEnabled} &gt; {@code writersConcurrentEnabled} &gt; {@link WriterMode#SEQUENTIAL}.
      *
      * @return the requested {@link WriterMode}, never {@code null}
      */
@@ -179,7 +178,7 @@ public class ReindexingCoreProperties implements InitializingBean
     }
 
     /**
-     * The writer strategy that actually runs: the {@link #getRequestedWriterMode() requested} strategy when this edition {@link #supportedWriterModes() supports} it, otherwise {@link WriterMode#SEQUENTIAL}. This is the single place the edition fallback is resolved; every writer-strategy accessor below, and therefore the writer composition and the write-metrics listeners, derive from it.
+     * The writer strategy that runs: the requested one if this edition supports it, otherwise {@link WriterMode#SEQUENTIAL}.
      *
      * @return the effective {@link WriterMode}, never {@code null}
      */
@@ -288,7 +287,7 @@ public class ReindexingCoreProperties implements InitializingBean
     }
 
     /**
-     * The reindex writer strategy selected by {@code alfresco.reindex.writerMode}. A single selector that replaces the overlapping {@code writersConcurrentEnabled} / {@code writersMergedEnabled} booleans. Which strategies can run depends on the edition, see {@link #supportedWriterModes()}.
+     * The reindex writer strategy selected by {@code alfresco.reindex.writerMode}. A single selector that replaces the overlapping {@code writersConcurrentEnabled} / {@code writersMergedEnabled} booleans.
      */
     public enum WriterMode
     {

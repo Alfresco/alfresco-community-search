@@ -106,10 +106,8 @@ public class BatchIndexingBatchConfig
             leadingWriters.add(cascadeCollectorWriter);
         }
         // Merged / metadata+path / content selection is centralised in ReindexWriterComposer, driven by
-        // ReindexingCoreProperties#getEnabledWriterKeys(). Community supports the sequential strategy only, so
-        // a concurrent or merged request falls back to sequential there and the MERGED key is never produced;
-        // the merged writer (and its MERGED_WRITER dead-letter wiring) stays registered but dormant. No
-        // concurrent executor is supplied for the same reason.
+        // ReindexingCoreProperties#getEnabledWriterKeys(). Community runs sequential only, so no concurrent
+        // executor is supplied and the merged writer is never selected.
         Map<String, ItemWriter<? super ReindexingEvent>> writersByKey = new HashMap<>();
         writersByKey.put(MetricsConstants.MERGED, elasticsearchMergedReindexWriter);
         writersByKey.put(MetricsConstants.METADATA, elasticsearchRepoEventItemWriter);

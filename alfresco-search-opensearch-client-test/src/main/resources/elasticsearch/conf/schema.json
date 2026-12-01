@@ -153,6 +153,16 @@
       "CONTENT_INDEXING_LAST_UPDATE": {
         "type": "long"
       },
+      "FINGERPRINT": {
+        "type": "keyword"
+      },
+      "FINGERPRINT_untokenized": {
+        "type": "alias",
+        "path": "FINGERPRINT"
+      },
+      "FINGERPRINT_VERSION": {
+        "type": "keyword"
+      },
       "PATH_INDEXING_LAST_UPDATE": {
         "type": "long"
       },

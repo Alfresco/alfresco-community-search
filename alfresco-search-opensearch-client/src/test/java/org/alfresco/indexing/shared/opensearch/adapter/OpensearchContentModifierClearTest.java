@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.StringWriter;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,9 +52,11 @@ import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
 import org.opensearch.client.opensearch.core.bulk.OperationType;
 
 import org.alfresco.indexing.shared.ElasticsearchProperties;
+import org.alfresco.indexing.shared.TestContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.exception.ContentClearException;
 import org.alfresco.indexing.shared.opensearch.ElasticsearchContentModifyPort;
 import org.alfresco.indexing.shared.opensearch.command.ContentClearCmd;
+import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.opensearch.request.ContentRequestBuilder;
 
 @DisplayName("Excluded content clear")
@@ -74,7 +77,7 @@ class OpensearchContentModifierClearTest
         when(properties.getIndexName()).thenReturn(INDEX);
         when(properties.getRetryOnConflict()).thenReturn(5);
         opensearchUpdater = mock(OpensearchUpdater.class);
-        modifier = new OpensearchContentModifier(new ContentRequestBuilder(properties), opensearchUpdater);
+        modifier = new OpensearchContentModifier(new ContentRequestBuilder(properties, ContentDerivedFieldsProvider.NONE), opensearchUpdater);
     }
 
     @Test
@@ -164,7 +167,7 @@ class OpensearchContentModifierClearTest
     @DisplayName("each clear is a scripted update that stores the event timestamp and carries the reindex cutoff")
     void bulkOperationCarriesTimestampAndCutoff()
     {
-        BulkOperation operation = new ContentRequestBuilder(properties)
+        BulkOperation operation = new ContentRequestBuilder(properties, ContentDerivedFieldsProvider.NONE)
                 .createExclusionBulkOperation(new ContentClearCmd("node", CONTENT_TIMESTAMP, CONFLICT_CUTOFF));
 
         assertThat(operation.update().index()).isEqualTo(INDEX);
@@ -176,10 +179,23 @@ class OpensearchContentModifierClearTest
     }
 
     @Test
+    @DisplayName("the clear also removes the fields derived from the content")
+    void bulkOperationRemovesDerivedFields()
+    {
+        BulkOperation operation = new ContentRequestBuilder(properties, TestContentDerivedFieldsProvider.returning(Map.of()))
+                .createExclusionBulkOperation(new ContentClearCmd("node", CONTENT_TIMESTAMP, CONFLICT_CUTOFF));
+
+        assertThat(serialize(operation))
+                .contains("remove('cm%3Acontent')")
+                .contains("remove('DERIVED_A')")
+                .contains("remove('DERIVED_B')");
+    }
+
+    @Test
     @DisplayName("the clear runs its script on a missing document, so the script decides whether to create one rather than the upsert leaving a timestamp-only stub")
     void bulkOperationUsesScriptedUpsert()
     {
-        BulkOperation operation = new ContentRequestBuilder(properties)
+        BulkOperation operation = new ContentRequestBuilder(properties, ContentDerivedFieldsProvider.NONE)
                 .createExclusionBulkOperation(new ContentClearCmd("node", CONTENT_TIMESTAMP, CONFLICT_CUTOFF));
 
         assertThat(serialize(operation)).contains("\"scripted_upsert\":true");

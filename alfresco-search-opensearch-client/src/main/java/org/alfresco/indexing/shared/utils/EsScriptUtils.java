@@ -29,11 +29,19 @@ import static java.util.Collections.emptyMap;
 
 import static org.opensearch.client.opensearch._types.BuiltinScriptLanguage.Painless;
 
-import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.*;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CM_CONTENT_TR_EX;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CM_CONTENT_TR_STATUS;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CONTENT_ATTRIBUTE_NAME;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CONTENT_EXCLUSION_CUTOFF;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CONTENT_INDEXING_LAST_UPDATE;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.METADATA_INDEXING_LAST_UPDATE;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.PATH_INDEXING_LAST_UPDATE;
+import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.REINDEXING_START_TIME;
 import static org.alfresco.elasticsearch.shared.translator.AlfrescoQualifiedNameTranslator.encode;
 import static org.alfresco.indexing.shared.utils.ArchiveFieldsScriptUtils.removeArchiveFieldsWhenAlive;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -109,13 +117,17 @@ public class EsScriptUtils
                 + removeValuesFor(encodedFieldNamesToRemove) + "}";
     }
 
-    /** The exclusion script for a node: assigns {@code fieldsToUpsert} and drops the content, transform status and transform error. */
-    public static Script contentExclusionScript(Map<String, Object> fieldsToUpsert, long conflictCutoff)
+    /**
+     * The exclusion script for a node: assigns {@code fieldsToUpsert} and drops the content, transform status, transform error and the given fields derived from the content.
+     */
+    public static Script contentExclusionScript(Map<String, Object> fieldsToUpsert, long conflictCutoff, Set<String> encodedDerivedFieldNames)
     {
         Map<String, Object> scriptParams = new HashMap<>(fieldsToUpsert);
         scriptParams.put(CONTENT_EXCLUSION_CUTOFF, conflictCutoff);
+        Set<String> encodedFieldNamesToRemove = new HashSet<>(ENCODED_CONTENT_FIELDS_TO_CLEAR);
+        encodedFieldNamesToRemove.addAll(encodedDerivedFieldNames);
         return buildInlineScript(scriptParams,
-                contentExclusionScriptSource(ENCODED_CONTENT_FIELDS_TO_CLEAR));
+                contentExclusionScriptSource(encodedFieldNamesToRemove));
     }
 
     public static String pathUpsertScriptSource(Set<String> encodedFieldNames)

@@ -62,6 +62,9 @@ configuration.
 | `alfresco.reindex.writerTimingSummaryLogEnabled` | all          | `true`  | Logs a per-writer timing summary at the end of each step.                                      |
 | `alfresco.reindex.failureSummaryLogEnabled`      | all          | `true`  | Logs a per-writer roll-up of terminal bulk-item failures at the end of each step.              |
 
+The `concurrent` properties only take effect where `concurrent` is supported (Enterprise). Community always runs
+`sequential`, so setting them there has no effect.
+
 ## Merged writer failures
 
 The merged writer reports terminal per-item failures through `MergedBulkItemFailureListener`. Community

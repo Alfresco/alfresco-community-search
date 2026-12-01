@@ -31,14 +31,24 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.util.List;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.batch.infrastructure.item.support.CompositeItemWriter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import org.alfresco.elasticsearch.batchindexing.cascade.CascadeCollectorWriter;
@@ -65,6 +75,11 @@ class BatchIndexingBatchConfigWriterModeTest
                     "alfresco.reindex.metadataIndexingEnabled=true",
                     "alfresco.reindex.pathIndexingEnabled=true",
                     "alfresco.reindex.contentIndexingEnabled=true");
+
+    /** Binds the batch-indexing application.properties shipped with the app, as an administrator would run it. */
+    private final ApplicationContextRunner shippedConfigurationRunner = new ApplicationContextRunner()
+            .withInitializer(new ConfigDataApplicationContextInitializer())
+            .withUserConfiguration(Binding.class);
 
     private ElasticsearchRepoEventItemWriter metadataWriter;
     private ElasticsearchPathWriter pathWriter;
@@ -115,11 +130,70 @@ class BatchIndexingBatchConfigWriterModeTest
         });
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "alfresco.reindex.writersConcurrentEnabled=true, CONCURRENT",
+            "alfresco.reindex.writersMergedEnabled=true, MERGED"
+    })
+    @DisplayName("with the shipped application.properties a legacy toggle logs one warning and runs sequentially")
+    void shippedConfigurationWarnsOnLegacyToggle(String legacyToggle, WriterMode expectedRequested)
+    {
+        List<ILoggingEvent> events = captureWriterModeLogs(() -> shippedConfigurationRunner.withPropertyValues(legacyToggle).run(context -> {
+            assertThat(context).hasNotFailed();
+            ReindexingCoreProperties properties = context.getBean(ReindexingCoreProperties.class);
+            assertThat(properties.getRequestedWriterMode()).isEqualTo(expectedRequested);
+            assertThat(properties.getEffectiveWriterMode()).isEqualTo(WriterMode.SEQUENTIAL);
+        }));
+
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).getLevel()).isEqualTo(Level.WARN);
+        assertThat(events.get(0).getFormattedMessage())
+                .contains(expectedRequested.name())
+                .contains("falling back to SEQUENTIAL");
+    }
+
+    @Test
+    @DisplayName("the shipped application.properties leaves writerMode unset and runs sequentially without a warning")
+    void shippedConfigurationLeavesWriterModeUnset()
+    {
+        List<ILoggingEvent> events = captureWriterModeLogs(() -> shippedConfigurationRunner.run(context -> {
+            assertThat(context).hasNotFailed();
+            ReindexingCoreProperties properties = context.getBean(ReindexingCoreProperties.class);
+            assertThat(properties.getWriterMode()).isNull();
+            assertThat(properties.getEffectiveWriterMode()).isEqualTo(WriterMode.SEQUENTIAL);
+        }));
+
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).getLevel()).isEqualTo(Level.INFO);
+        assertThat(events.get(0).getFormattedMessage()).isEqualTo("Reindex writer mode: SEQUENTIAL");
+    }
+
     private ItemWriter<ReindexingEvent> buildWriter(ReindexingCoreProperties properties)
     {
         CascadeProperties cascadeProperties = new CascadeProperties();
         cascadeProperties.setEnabled(false);
         return new BatchIndexingBatchConfig().writer(properties, metadataWriter, contentWriter, pathWriter,
                 mergedWriter, cascadeProperties, cascadeCollectorWriter, new ChunkWriteMetricsAccumulator());
+    }
+
+    private static List<ILoggingEvent> captureWriterModeLogs(Runnable action)
+    {
+        Logger logger = (Logger) LoggerFactory.getLogger(ReindexingCoreProperties.class);
+        Level originalLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.INFO);
+        try
+        {
+            action.run();
+        }
+        finally
+        {
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+        }
+        return List.copyOf(appender.list);
     }
 }

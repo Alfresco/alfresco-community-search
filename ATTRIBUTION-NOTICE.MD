@@ -25,10 +25,10 @@ Apache-2.0 software list
 
 - Apache Commons Codec https://commons.apache.org/proper/commons-codec/
 - Apache Commons Logging https://commons.apache.org/proper/commons-logging/
-- Apache HttpClient https://hc.apache.org/httpcomponents-client-5.6.x/5.6.4/httpclient5/
-- Apache HttpComponents Core HTTP/1.1 https://hc.apache.org/httpcomponents-core-5.4.x/5.4.3/httpcore5/
-- Apache HttpComponents Core HTTP/2 https://hc.apache.org/httpcomponents-core-5.4.x/5.4.3/httpcore5-h2/
-- Apache HttpComponents Core Reactive Extensions https://hc.apache.org/httpcomponents-core-5.4.x/5.4.3/httpcore5-reactive/
+- Apache HttpClient https://hc.apache.org/httpcomponents-client-5.6.x/5.6.5/httpclient5/
+- Apache HttpComponents Core HTTP/1.1 https://hc.apache.org/httpcomponents-core-5.4.x/5.4.4/httpcore5/
+- Apache HttpComponents Core HTTP/2 https://hc.apache.org/httpcomponents-core-5.4.x/5.4.4/httpcore5-h2/
+- Apache HttpComponents Core Reactive Extensions https://hc.apache.org/httpcomponents-core-5.4.x/5.4.4/httpcore5-reactive/
 - Apache Log4j API https://logging.apache.org/log4j/2.x/
 - Core :: ALPN :: Client https://jetty.org/jetty-core/jetty-alpn/jetty-alpn-client
 - Core :: Compression :: Common https://jetty.org/jetty-core/jetty-compression/jetty-compression-common
@@ -53,11 +53,11 @@ Apache-2.0 software list
 - Jetty ReactiveStreams HttpClient https://github.com/jetty-project/jetty-reactive-httpclient
 - JSpecify annotations https://jspecify.dev/
 - Log4j API to SLF4J Adapter https://logging.apache.org/log4j/2.x/
-- micrometer-commons https://github.com/micrometer-metrics/micrometer-commercial
-- micrometer-core https://github.com/micrometer-metrics/micrometer-commercial
-- micrometer-jakarta9 https://github.com/micrometer-metrics/micrometer-commercial
-- micrometer-observation https://github.com/micrometer-metrics/micrometer-commercial
-- micrometer-registry-prometheus https://github.com/micrometer-metrics/micrometer-commercial
+- micrometer-commons https://github.com/micrometer-metrics/micrometer
+- micrometer-core https://github.com/micrometer-metrics/micrometer
+- micrometer-jakarta9 https://github.com/micrometer-metrics/micrometer
+- micrometer-observation https://github.com/micrometer-metrics/micrometer
+- micrometer-registry-prometheus https://github.com/micrometer-metrics/micrometer
 - Non-Blocking Reactive Foundation for the JVM https://github.com/reactor/reactor-core
 - OpenSearch Java Client https://github.com/opensearch-project/opensearch-java/
 - Prometheus Metrics Config http://github.com/prometheus/client_java/client_java/prometheus-metrics-config
@@ -67,7 +67,7 @@ Apache-2.0 software list
 - Prometheus Metrics Model http://github.com/prometheus/client_java/client_java/prometheus-metrics-model
 - Prometheus Metrics Tracer Common http://github.com/prometheus/client_java/client_java/prometheus-metrics-tracer/prometheus-metrics-tracer-common
 - rest https://github.com/opensearch-project/OpenSearch.git
-- SnakeYAML https://bitbucket.org/snakeyaml/snakeyaml
+- SnakeYAML https://codeberg.org/snakeyaml/snakeyaml
 - sniffer https://github.com/opensearch-project/OpenSearch.git
 - Spring AOP https://github.com/spring-projects/spring-framework
 - Spring Aspects https://github.com/spring-projects/spring-framework

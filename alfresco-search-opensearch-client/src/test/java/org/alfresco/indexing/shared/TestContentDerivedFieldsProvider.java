@@ -30,6 +30,7 @@ import java.util.Set;
 
 import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 public final class TestContentDerivedFieldsProvider implements ContentDerivedFieldsProvider
 {
     public static final String DERIVED_A = "DERIVED_A";

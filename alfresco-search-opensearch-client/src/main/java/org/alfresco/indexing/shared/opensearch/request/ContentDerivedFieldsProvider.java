@@ -36,6 +36,26 @@ import java.util.Set;
  * <p>
  * At most one implementation is registered as a Spring bean. Without one, {@link #NONE} is used and the content is indexed exactly as before.
  */
+/**
+ * Provides index fields derived from a document's extracted text.
+ * <p>
+ * The provider owns the fields listed in {@link #fieldNames()}. They are written in the same scripted upsert as the content text and removed with it:
+ * <ul>
+ * <li>when the text is indexed, the fields returned by {@link #fieldsFor(String)} are written and every other owned field is removed;</li>
+ * <li>when the transformation fails or the content is excluded from indexing, every owned field is removed.</li>
+ * </ul>
+ * A document therefore never keeps derived fields that do not belong to its current content.
+ * <p>
+ * Contract:
+ * <ul>
+ * <li>{@link #fieldNames()} is read once and must not change.</li>
+ * <li>{@link #fieldsFor(String)} returns some or all of the owned fields, each with a non-null value, or an empty map for none.</li>
+ * <li>Implementations must be thread-safe and deterministic: the same text gives the same fields.</li>
+ * </ul>
+ * The contract is enforced: a result that breaks it, or an exception, is logged and treated as no fields, so the content is still indexed and the owned fields are removed.
+ * <p>
+ * At most one implementation is registered as a Spring bean. Without one, {@link #NONE} is used and the content is indexed exactly as before.
+ */
 public interface ContentDerivedFieldsProvider
 {
     /**

@@ -26,8 +26,6 @@
 
 package org.alfresco.indexing.shared.opensearch.request;
 
-import static java.util.stream.Collectors.toUnmodifiableMap;
-
 import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CM_CONTENT_TR_EX;
 import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CM_CONTENT_TR_STATUS;
 import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CONTENT_ATTRIBUTE_NAME;
@@ -39,7 +37,6 @@ import static org.alfresco.indexing.shared.utils.EsScriptUtils.contentUpsertScri
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import lombok.extern.slf4j.Slf4j;
@@ -59,7 +56,7 @@ public class ContentRequestBuilder
     private static final String ENCODED_TR_EX = encode(CM_CONTENT_TR_EX);
     private static final String ENCODED_CONTENT_TEXT = encode(CONTENT_ATTRIBUTE_NAME);
     private final ElasticsearchProperties elasticsearchProperties;
-    private final ContentDerivedFieldsProvider derivedFieldsProvider;
+    private final ContentDerivedFieldsCalculator derivedFieldsCalculator;
     private final Set<String> derivedFieldNames;
 
     /**
@@ -71,8 +68,8 @@ public class ContentRequestBuilder
     public ContentRequestBuilder(ElasticsearchProperties elasticsearchProperties, ContentDerivedFieldsProvider derivedFieldsProvider)
     {
         this.elasticsearchProperties = elasticsearchProperties;
-        this.derivedFieldsProvider = Objects.requireNonNull(derivedFieldsProvider, "derivedFieldsProvider");
-        this.derivedFieldNames = Set.copyOf(derivedFieldsProvider.fieldNames());
+        this.derivedFieldsCalculator = new ContentDerivedFieldsCalculator(derivedFieldsProvider);
+        this.derivedFieldNames = derivedFieldsCalculator.fieldNames();
         log.debug("Registered ContentRequestBuilder with content derived fields: {}", derivedFieldNames);
     }
 
@@ -112,7 +109,7 @@ public class ContentRequestBuilder
     }
 
     /**
-     * Calculates the fields derived from the content text: only owned fields with a value. If the provider fails, nothing is derived, so its fields are removed and the content is still indexed.
+     * Calculates the fields derived from the content text. If the provider fails, nothing is derived, so its fields are removed and the content is still indexed.
      */
     private Map<String, Object> calculateDerivedFields(ContentIndexCmd contentIndexCmd)
     {
@@ -120,20 +117,7 @@ public class ContentRequestBuilder
         {
             return Map.of();
         }
-
-        try
-        {
-            return derivedFieldsProvider.fieldsFor(contentIndexCmd.contentText())
-                    .entrySet()
-                    .stream()
-                    .filter(field -> field.getValue() != null && derivedFieldNames.contains(field.getKey()))
-                    .collect(toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
-        }
-        catch (RuntimeException e)
-        {
-            log.warn("Unable to derive content fields for node {}; the content is indexed without them", contentIndexCmd.id(), e);
-            return Map.of();
-        }
+        return derivedFieldsCalculator.calculate(contentIndexCmd.id(), contentIndexCmd.contentText());
     }
 
     private Map<String, Object> buildFieldsMapping(ContentIndexCmd contentIndexCmd, Map<String, Object> derivedFields)

@@ -52,6 +52,7 @@ import org.opensearch.client.opensearch.core.bulk.UpdateOperation;
 import org.alfresco.indexing.shared.ElasticsearchProperties;
 import org.alfresco.indexing.shared.extractor.EncodedFields;
 import org.alfresco.indexing.shared.extractor.EncodedFieldsExtractor;
+import org.alfresco.indexing.shared.opensearch.command.ContentClearCmd;
 import org.alfresco.indexing.shared.utils.EsScriptUtils;
 import org.alfresco.repo.event.v1.model.ContentInfo;
 import org.alfresco.repo.event.v1.model.NodeResource;
@@ -65,11 +66,14 @@ public abstract class AbstractElasticsearchRequestBuilder
 {
     protected final ElasticsearchProperties elasticsearchProperties;
     protected final EncodedFieldsExtractor encodedFieldsExtractor;
+    private final ContentFields contentFields;
 
-    protected AbstractElasticsearchRequestBuilder(ElasticsearchProperties elasticsearchProperties, EncodedFieldsExtractor encodedFieldsExtractor)
+    protected AbstractElasticsearchRequestBuilder(ElasticsearchProperties elasticsearchProperties, EncodedFieldsExtractor encodedFieldsExtractor,
+            ContentDerivedFieldsProvider contentDerivedFieldsProvider)
     {
         this.elasticsearchProperties = elasticsearchProperties;
         this.encodedFieldsExtractor = encodedFieldsExtractor;
+        this.contentFields = new ContentFields(contentDerivedFieldsProvider);
     }
 
     protected Optional<BulkOperation> createContentUpsertRequest(RepoEvent<?> event)
@@ -89,17 +93,16 @@ public abstract class AbstractElasticsearchRequestBuilder
     }
 
     /**
-     * Drops the content fields of an excluded node: {@code cm:content}, any transform status or error, and the given fields derived from the content. Clearing the status keeps the node healthy in search health checks.
+     * Drops the content fields of an excluded node: {@code cm:content}, any transform status or error, and the fields derived from the content. Clearing the status keeps the node healthy in search health checks.
      * <p>
      * {@code contentTimestamp} is stored as {@code CONTENT_INDEXING_LAST_UPDATE}, so later writes carrying a node-derived timestamp are not locked out. {@code conflictCutoff} only decides whether to clear: anything indexed after it is newer than this operation and is left alone. Used by live indexing; reindexing clears excluded content in its content stage instead.
      */
-    protected BulkOperation createContentExclusionRequest(RepoEvent event, long contentTimestamp, long conflictCutoff, Set<String> contentDerivedFieldNames)
+    protected BulkOperation createContentExclusionRequest(RepoEvent event, long contentTimestamp, long conflictCutoff)
     {
-        var encodedFields = new EncodedFields();
-        encodedFields.put(CONTENT_INDEXING_LAST_UPDATE, contentTimestamp);
-        var fieldsMapping = encodedFields.getEncodedMapping();
-        return createUpsertOperation(getIdFromEvent(event), fieldsMapping,
-                EsScriptUtils.contentExclusionScript(fieldsMapping, conflictCutoff, contentDerivedFieldNames));
+        var clear = new ContentClearCmd(getIdFromEvent(event), contentTimestamp, conflictCutoff);
+        Map<String, Object> fields = contentFields.toAssign(clear);
+        return createUpsertOperation(clear.id(), fields,
+                EsScriptUtils.contentExclusionScript(fields, conflictCutoff, contentFields.toRemove(fields)));
     }
 
     /** The node's content after this event, falling back to the previous content when the update does not restate it. */

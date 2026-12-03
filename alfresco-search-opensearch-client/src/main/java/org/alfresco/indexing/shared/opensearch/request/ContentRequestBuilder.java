@@ -26,18 +26,9 @@
 
 package org.alfresco.indexing.shared.opensearch.request;
 
-import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CM_CONTENT_TR_EX;
-import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CM_CONTENT_TR_STATUS;
-import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CONTENT_ATTRIBUTE_NAME;
-import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.CONTENT_INDEXING_LAST_UPDATE;
-import static org.alfresco.elasticsearch.shared.ElasticsearchConstants.ScriptType.TEXT_SCRIPT;
-import static org.alfresco.elasticsearch.shared.translator.AlfrescoQualifiedNameTranslator.encode;
 import static org.alfresco.indexing.shared.utils.EsScriptUtils.contentUpsertScriptSource;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 import lombok.extern.slf4j.Slf4j;
 import org.opensearch.client.opensearch.core.UpdateRequest;
@@ -49,41 +40,36 @@ import org.alfresco.indexing.shared.opensearch.command.ContentClearCmd;
 import org.alfresco.indexing.shared.opensearch.command.ContentIndexCmd;
 import org.alfresco.indexing.shared.utils.EsScriptUtils;
 
+/**
+ * Builds the requests that write a node's content fields. {@link ContentFields} decides which fields each write assigns and removes.
+ */
 @Slf4j
 public class ContentRequestBuilder
 {
-    private static final String ENCODED_TR_STATUS = encode(CM_CONTENT_TR_STATUS);
-    private static final String ENCODED_TR_EX = encode(CM_CONTENT_TR_EX);
-    private static final String ENCODED_CONTENT_TEXT = encode(CONTENT_ATTRIBUTE_NAME);
     private final ElasticsearchProperties elasticsearchProperties;
-    private final ContentDerivedFieldsCalculator derivedFieldsCalculator;
-    private final Set<String> derivedFieldNames;
+    private final ContentFields contentFields;
 
     /**
-     * @param elasticsearchProperties
-     *            properties for the OpenSearch connection and index configuration
      * @param derivedFieldsProvider
      *            provider of fields derived from the content text; {@link ContentDerivedFieldsProvider#NONE} when there are none
      */
     public ContentRequestBuilder(ElasticsearchProperties elasticsearchProperties, ContentDerivedFieldsProvider derivedFieldsProvider)
     {
         this.elasticsearchProperties = elasticsearchProperties;
-        this.derivedFieldsCalculator = new ContentDerivedFieldsCalculator(derivedFieldsProvider);
-        this.derivedFieldNames = derivedFieldsCalculator.fieldNames();
-        log.debug("Registered ContentRequestBuilder with content derived fields: {}", derivedFieldNames);
+        this.contentFields = new ContentFields(derivedFieldsProvider);
+        log.debug("Registered ContentRequestBuilder with content derived fields: {}", contentFields.derivedFieldNames());
     }
 
-    public UpdateRequest<?, ?> createUpsertRequest(ContentIndexCmd contentIndexCmd)
+    public UpdateRequest<?, ?> createUpsertRequest(ContentIndexCmd cmd)
     {
-        Map<String, Object> derivedFields = calculateDerivedFields(contentIndexCmd);
-        Map<String, Object> fieldsToUpsert = buildFieldsMapping(contentIndexCmd, derivedFields);
-        String scriptSource = buildUpsertScript(contentIndexCmd, derivedFields.keySet());
-        var script = EsScriptUtils.buildInlineScript(fieldsToUpsert, scriptSource);
+        Map<String, Object> fields = contentFields.toAssign(cmd);
+        String source = contentUpsertScriptSource(fields.keySet(), contentFields.toRemove(fields));
+        var script = EsScriptUtils.buildInlineScript(fields, source);
         return new UpdateRequest.Builder<>()
                 .index(elasticsearchProperties.getIndexName())
                 .retryOnConflict(elasticsearchProperties.getRetryOnConflict())
-                .id(contentIndexCmd.id())
-                .upsert(fieldsToUpsert)
+                .id(cmd.id())
+                .upsert(fields)
                 .script(script)
                 .build();
     }
@@ -97,69 +83,14 @@ public class ContentRequestBuilder
      */
     public BulkOperation createExclusionBulkOperation(ContentClearCmd clear)
     {
-        Map<String, Object> fieldsToUpsert = Map.of(CONTENT_INDEXING_LAST_UPDATE, clear.contentTimestamp());
+        Map<String, Object> fields = contentFields.toAssign(clear);
         return new BulkOperation.Builder().update(new UpdateOperation.Builder<>()
                 .index(elasticsearchProperties.getIndexName())
                 .retryOnConflict(elasticsearchProperties.getRetryOnConflict())
                 .id(clear.id())
                 .scriptedUpsert(true)
-                .upsert(fieldsToUpsert)
-                .script(EsScriptUtils.contentExclusionScript(fieldsToUpsert, clear.conflictCutoff(), derivedFieldNames))
+                .upsert(fields)
+                .script(EsScriptUtils.contentExclusionScript(fields, clear.conflictCutoff(), contentFields.toRemove(fields)))
                 .build()).build();
-    }
-
-    /**
-     * Calculates the fields derived from the content text. If the provider fails, nothing is derived, so its fields are removed and the content is still indexed.
-     */
-    private Map<String, Object> calculateDerivedFields(ContentIndexCmd contentIndexCmd)
-    {
-        if (contentIndexCmd.scriptType() != TEXT_SCRIPT)
-        {
-            return Map.of();
-        }
-        return derivedFieldsCalculator.calculate(contentIndexCmd.id(), contentIndexCmd.contentText());
-    }
-
-    private Map<String, Object> buildFieldsMapping(ContentIndexCmd contentIndexCmd, Map<String, Object> derivedFields)
-    {
-        Map<String, Object> fields = new HashMap<>();
-
-        fields.put(CONTENT_INDEXING_LAST_UPDATE, contentIndexCmd.updateTime());
-
-        switch (contentIndexCmd.scriptType())
-        {
-        case EXCEPTION_SCRIPT -> {
-            fields.put(ENCODED_TR_STATUS, contentIndexCmd.transformationStatus());
-            fields.put(ENCODED_TR_EX, contentIndexCmd.transformationError());
-        }
-        case TEXT_SCRIPT -> {
-            fields.put(ENCODED_CONTENT_TEXT, contentIndexCmd.contentText());
-            fields.putAll(derivedFields);
-        }
-        }
-        return fields;
-    }
-
-    private String buildUpsertScript(ContentIndexCmd contentIndexCmd, Set<String> derivedFieldNamesToAssign)
-    {
-        return switch (contentIndexCmd.scriptType())
-        {
-        case EXCEPTION_SCRIPT -> {
-            var encodedFieldNamesToAssign = Set.of(CONTENT_INDEXING_LAST_UPDATE, ENCODED_TR_STATUS, ENCODED_TR_EX);
-            var encodedFieldNamesToRemove = new HashSet<>(derivedFieldNames);
-            encodedFieldNamesToRemove.add(ENCODED_CONTENT_TEXT);
-            yield contentUpsertScriptSource(encodedFieldNamesToAssign, encodedFieldNamesToRemove);
-        }
-        case TEXT_SCRIPT -> {
-            var encodedFieldNamesToAssign = new HashSet<>(derivedFieldNamesToAssign);
-            encodedFieldNamesToAssign.add(CONTENT_INDEXING_LAST_UPDATE);
-            encodedFieldNamesToAssign.add(ENCODED_CONTENT_TEXT);
-            var encodedFieldNamesToRemove = new HashSet<>(derivedFieldNames);
-            encodedFieldNamesToRemove.removeAll(derivedFieldNamesToAssign);
-            encodedFieldNamesToRemove.add(ENCODED_TR_STATUS);
-            encodedFieldNamesToRemove.add(ENCODED_TR_EX);
-            yield contentUpsertScriptSource(encodedFieldNamesToAssign, encodedFieldNamesToRemove);
-        }
-        };
     }
 }

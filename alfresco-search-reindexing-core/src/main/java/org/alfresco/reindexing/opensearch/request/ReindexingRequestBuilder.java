@@ -53,6 +53,7 @@ import org.slf4j.LoggerFactory;
 import org.alfresco.indexing.shared.ElasticsearchProperties;
 import org.alfresco.indexing.shared.extractor.EncodedFieldsExtractor;
 import org.alfresco.indexing.shared.opensearch.request.AbstractElasticsearchRequestBuilder;
+import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.utils.EsScriptUtils;
 import org.alfresco.repo.event.v1.model.RepoEvent;
 
@@ -63,9 +64,10 @@ public class ReindexingRequestBuilder extends AbstractElasticsearchRequestBuilde
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReindexingRequestBuilder.class);
 
-    public ReindexingRequestBuilder(ElasticsearchProperties elasticsearchProperties, EncodedFieldsExtractor encodedFieldsExtractor)
+    public ReindexingRequestBuilder(ElasticsearchProperties elasticsearchProperties, EncodedFieldsExtractor encodedFieldsExtractor,
+            ContentDerivedFieldsProvider contentDerivedFieldsProvider)
     {
-        super(elasticsearchProperties, encodedFieldsExtractor);
+        super(elasticsearchProperties, encodedFieldsExtractor, contentDerivedFieldsProvider);
     }
 
     public BulkRequest buildBulkRequest(List<RepoEvent> events, long reindexingStartTime)

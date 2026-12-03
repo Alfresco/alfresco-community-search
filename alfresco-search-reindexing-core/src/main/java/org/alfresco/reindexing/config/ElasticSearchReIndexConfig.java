@@ -66,9 +66,11 @@ public class ElasticSearchReIndexConfig
     @Bean
     public ReindexingRequestBuilder reindexingRequestBuilder(
             ElasticsearchProperties elasticsearchProperties,
-            EncodedFieldsExtractor encodedFieldsExtractor)
+            EncodedFieldsExtractor encodedFieldsExtractor,
+            ObjectProvider<ContentDerivedFieldsProvider> contentDerivedFieldsProvider)
     {
-        return new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor);
+        return new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor,
+                contentDerivedFieldsProvider.getIfAvailable(() -> ContentDerivedFieldsProvider.NONE));
     }
 
     @Bean

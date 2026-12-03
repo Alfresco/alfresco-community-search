@@ -50,6 +50,7 @@ import org.alfresco.database.connector.model.*;
 import org.alfresco.indexing.shared.ElasticsearchProperties;
 import org.alfresco.indexing.shared.extractor.EncodedFields;
 import org.alfresco.indexing.shared.extractor.EncodedFieldsExtractor;
+import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 import org.alfresco.reindexing.config.PrefixNamespaceConfig;
 import org.alfresco.reindexing.config.ReindexingCoreProperties;
 import org.alfresco.reindexing.model.ReindexingEvent;
@@ -77,7 +78,7 @@ class ReindexingEventSerializationTest
         when(elasticsearchProperties.getIndexName()).thenReturn(ALFRESCO_INDEX_NAME);
         when(elasticsearchProperties.getRetryOnConflict()).thenReturn(RETRY_COUNT);
         when(encodedFieldsExtractor.extract(any())).thenReturn(new EncodedFields());
-        builder = new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor);
+        builder = new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor, ContentDerivedFieldsProvider.NONE);
     }
 
     private ReindexingEvent getMockReindexingEvent()

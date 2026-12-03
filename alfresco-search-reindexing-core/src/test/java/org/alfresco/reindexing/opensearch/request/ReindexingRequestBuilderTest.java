@@ -47,6 +47,7 @@ import org.alfresco.indexing.shared.ElasticsearchProperties;
 import org.alfresco.indexing.shared.TransformStatus;
 import org.alfresco.indexing.shared.extractor.EncodedFields;
 import org.alfresco.indexing.shared.extractor.EncodedFieldsExtractor;
+import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 import org.alfresco.repo.event.v1.model.ContentInfo;
 import org.alfresco.repo.event.v1.model.EventData;
 import org.alfresco.repo.event.v1.model.EventType;
@@ -68,7 +69,7 @@ class ReindexingRequestBuilderTest
         lenient().when(elasticsearchProperties.getIndexName()).thenReturn("test_index");
         lenient().when(elasticsearchProperties.getRetryOnConflict()).thenReturn(5);
         lenient().when(encodedFieldsExtractor.extract(any())).thenReturn(new EncodedFields());
-        builder = new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor);
+        builder = new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor, ContentDerivedFieldsProvider.NONE);
     }
 
     @Test

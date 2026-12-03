@@ -29,8 +29,12 @@ import static java.util.UUID.randomUUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import static org.alfresco.indexing.shared.TestContentDerivedFieldsProvider.DERIVED_A;
+import static org.alfresco.indexing.shared.TestContentDerivedFieldsProvider.DERIVED_B;
+
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -50,14 +54,16 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import org.alfresco.indexing.shared.ElasticsearchProperties;
+import org.alfresco.indexing.shared.TestContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.TransformStatus;
 import org.alfresco.indexing.shared.opensearch.command.ContentClearCmd;
 import org.alfresco.indexing.shared.opensearch.command.ContentIndexCmd;
+import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.opensearch.request.ContentRequestBuilder;
 import org.alfresco.indexing.shared.utils.OpenSearchJsonMapperFactory;
 
 /**
- * Covers {@link OpensearchContentModifier#clearContents} against an Elasticsearch container: which fields a clear removes, that a repeated clear leaves the document version unchanged, that clearing an unindexed node creates no document, and that content indexed after the cutoff is kept.
+ * Covers {@link OpensearchContentModifier#clearContents} against an Elasticsearch container: which fields a clear removes, that a repeated clear leaves the document version unchanged, that clearing an unindexed node creates no document, and that content indexed after the cutoff is kept. With a {@link ContentDerivedFieldsProvider}, the fields derived from the content are removed with it.
  */
 @Testcontainers
 @DisplayName("Excluded content clear against Elasticsearch")
@@ -85,6 +91,7 @@ class ContentExclusionClearIT
     private static RestClient restClient;
     private static OpenSearchClient client;
     private static OpensearchContentModifier modifier;
+    private static OpensearchContentModifier modifierWithDerivedFields;
 
     @BeforeAll
     static void startClient() throws IOException, URISyntaxException
@@ -96,7 +103,9 @@ class ContentExclusionClearIT
         ElasticsearchProperties properties = new ElasticsearchProperties();
         properties.setIndexName(INDEX);
         properties.setRetryOnConflict(5);
-        modifier = new OpensearchContentModifier(new ContentRequestBuilder(properties), new OpensearchUpdater(client));
+        modifier = new OpensearchContentModifier(new ContentRequestBuilder(properties, ContentDerivedFieldsProvider.NONE), new OpensearchUpdater(client));
+        modifierWithDerivedFields = new OpensearchContentModifier(
+                new ContentRequestBuilder(properties, TestContentDerivedFieldsProvider.returningBoth()), new OpensearchUpdater(client));
     }
 
     @AfterAll
@@ -215,28 +224,127 @@ class ContentExclusionClearIT
         assertThat(sourceOf(id)).containsEntry(TIMESTAMP, (int) CONTENT_TIMESTAMP);
     }
 
+    @Test
+    @DisplayName("Clears the fields derived from the content together with the text")
+    void clearRemovesDerivedFields() throws IOException
+    {
+        String id = randomUUID().toString();
+        indexContentWithDerivedFieldsFor(id, CONTENT_TIMESTAMP);
+
+        clearWithDerivedFields(id);
+
+        assertThat(sourceOf(id))
+                .doesNotContainKeys(ENCODED_CONTENT, ENCODED_TR_STATUS, ENCODED_TR_EX, DERIVED_A, DERIVED_B)
+                .containsEntry(ENCODED_TITLE, "a title")
+                .containsEntry(TIMESTAMP, (int) CONTENT_TIMESTAMP);
+    }
+
+    @Test
+    @DisplayName("A derived field left without content is still removed, rather than the clear being skipped")
+    void clearRemovesDerivedFieldLeftWithoutContent() throws IOException
+    {
+        String id = randomUUID().toString();
+        index(id, Map.of(TIMESTAMP, CONTENT_TIMESTAMP, DERIVED_A, "stale", ENCODED_TITLE, "a title"));
+
+        clearWithDerivedFields(id);
+
+        assertThat(sourceOf(id))
+                .doesNotContainKey(DERIVED_A)
+                .containsEntry(ENCODED_TITLE, "a title");
+    }
+
+    @Test
+    @DisplayName("Repeating a clear with derived fields configured does not write")
+    void repeatedClearWithDerivedFieldsDoesNotWrite() throws IOException
+    {
+        String id = randomUUID().toString();
+        indexContentWithDerivedFieldsFor(id, CONTENT_TIMESTAMP);
+
+        clearWithDerivedFields(id);
+        long versionAfterFirstClear = versionOf(id);
+        clearWithDerivedFields(id);
+        clearWithDerivedFields(id);
+
+        assertThat(versionOf(id))
+                .as("document version after two further clears")
+                .isEqualTo(versionAfterFirstClear);
+    }
+
+    @Test
+    @DisplayName("Derived fields of content indexed after the cutoff are kept")
+    void derivedFieldsOfContentIndexedAfterTheCutoffAreKept() throws IOException
+    {
+        String id = randomUUID().toString();
+        indexContentWithDerivedFieldsFor(id, AFTER_THE_CUTOFF);
+
+        clearWithDerivedFields(id);
+
+        assertThat(sourceOf(id))
+                .containsEntry(ENCODED_CONTENT, "some indexed text")
+                .containsEntry(DERIVED_A, "a")
+                .containsEntry(DERIVED_B, "b");
+    }
+
+    @Test
+    @DisplayName("A late reply from a transform still in flight cannot write derived fields after the clear")
+    void clearBlocksDerivedFieldsFromATransformStillInFlight() throws IOException
+    {
+        String id = randomUUID().toString();
+        indexMetadataOnly(id);
+
+        clearWithDerivedFields(id);
+
+        // The transform was requested before the node became excluded, so its reply carries an older timestamp.
+        modifierWithDerivedFields.upsertContent(ContentIndexCmd.withTextScript(id, BEFORE_THE_CLEAR, "text from the in-flight transform"));
+
+        assertThat(sourceOf(id))
+                .doesNotContainKeys(ENCODED_CONTENT, DERIVED_A, DERIVED_B)
+                .containsEntry(TIMESTAMP, (int) CONTENT_TIMESTAMP);
+    }
+
     private void clear(String id)
     {
         modifier.clearContents(List.of(new ContentClearCmd(id, CONTENT_TIMESTAMP, CONFLICT_CUTOFF)));
     }
 
+    private void clearWithDerivedFields(String id)
+    {
+        modifierWithDerivedFields.clearContents(List.of(new ContentClearCmd(id, CONTENT_TIMESTAMP, CONFLICT_CUTOFF)));
+    }
+
     /** Indexes a document with metadata only: no content fields and no content timestamp, as a node looks while its first transform is in flight. */
     private void indexMetadataOnly(String id) throws IOException
     {
-        client.index(index -> index.index(INDEX).id(id)
-                .document(Map.of(ENCODED_TITLE, "a title"))
-                .refresh(Refresh.True));
+        index(id, Map.of(ENCODED_TITLE, "a title"));
     }
 
     /** Indexes a document holding content text, a failed transform status, a transform error and a title, with the given content timestamp. */
     private void indexContentFor(String id, long contentIndexedAt) throws IOException
     {
-        Map<String, Object> source = Map.of(
+        index(id, contentSource(contentIndexedAt));
+    }
+
+    /** Like {@link #indexContentFor}, with both derived fields as well. */
+    private void indexContentWithDerivedFieldsFor(String id, long contentIndexedAt) throws IOException
+    {
+        Map<String, Object> source = contentSource(contentIndexedAt);
+        source.put(DERIVED_A, "a");
+        source.put(DERIVED_B, "b");
+        index(id, source);
+    }
+
+    private static Map<String, Object> contentSource(long contentIndexedAt)
+    {
+        return new HashMap<>(Map.of(
                 TIMESTAMP, contentIndexedAt,
                 ENCODED_CONTENT, "some indexed text",
                 ENCODED_TR_STATUS, "TRANSFORM_FAILED",
                 ENCODED_TR_EX, "transform blew up",
-                ENCODED_TITLE, "a title");
+                ENCODED_TITLE, "a title"));
+    }
+
+    private void index(String id, Map<String, Object> source) throws IOException
+    {
         client.index(index -> index.index(INDEX).id(id).document(source).refresh(Refresh.True));
     }
 

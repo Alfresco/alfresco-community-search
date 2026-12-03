@@ -26,6 +26,7 @@
 package org.alfresco.reindexing.config;
 
 import org.opensearch.client.opensearch.OpenSearchClient;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -40,6 +41,7 @@ import org.alfresco.indexing.shared.extractor.EncodedFieldsExtractor;
 import org.alfresco.indexing.shared.opensearch.ElasticsearchContentModifyPort;
 import org.alfresco.indexing.shared.opensearch.adapter.OpensearchContentModifier;
 import org.alfresco.indexing.shared.opensearch.adapter.OpensearchUpdater;
+import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.opensearch.request.ContentRequestBuilder;
 import org.alfresco.metrics.ReindexingMetrics;
 import org.alfresco.reindexing.opensearch.ElasticSearchUpdateOperations;
@@ -64,9 +66,11 @@ public class ElasticSearchReIndexConfig
     @Bean
     public ReindexingRequestBuilder reindexingRequestBuilder(
             ElasticsearchProperties elasticsearchProperties,
-            EncodedFieldsExtractor encodedFieldsExtractor)
+            EncodedFieldsExtractor encodedFieldsExtractor,
+            ObjectProvider<ContentDerivedFieldsProvider> contentDerivedFieldsProvider)
     {
-        return new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor);
+        return new ReindexingRequestBuilder(elasticsearchProperties, encodedFieldsExtractor,
+                contentDerivedFieldsProvider.getIfAvailable(() -> ContentDerivedFieldsProvider.NONE));
     }
 
     @Bean
@@ -93,10 +97,14 @@ public class ElasticSearchReIndexConfig
                 reindexingProperties.isPathUpsertEffective(), reindexPathFieldsBuilder, failureSummary);
     }
 
+    /**
+     * Uses the {@link ContentDerivedFieldsProvider} bean when the application registers one (the Elasticsearch connector's re-indexer), otherwise {@link ContentDerivedFieldsProvider#NONE} (batch indexing).
+     */
     @Bean
-    public ContentRequestBuilder contentRequestBuilder(ElasticsearchProperties elasticsearchProperties)
+    public ContentRequestBuilder contentRequestBuilder(ElasticsearchProperties elasticsearchProperties,
+            ObjectProvider<ContentDerivedFieldsProvider> contentDerivedFieldsProvider)
     {
-        return new ContentRequestBuilder(elasticsearchProperties);
+        return new ContentRequestBuilder(elasticsearchProperties, contentDerivedFieldsProvider.getIfAvailable(() -> ContentDerivedFieldsProvider.NONE));
     }
 
     @Bean

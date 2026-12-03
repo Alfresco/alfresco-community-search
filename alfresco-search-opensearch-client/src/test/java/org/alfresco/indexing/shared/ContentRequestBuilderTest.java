@@ -31,12 +31,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import static org.alfresco.indexing.shared.TestContentDerivedFieldsProvider.DERIVED_A;
+import static org.alfresco.indexing.shared.TestContentDerivedFieldsProvider.DERIVED_B;
+
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,6 +49,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.opensearch.client.opensearch.core.UpdateRequest;
 
 import org.alfresco.indexing.shared.opensearch.command.ContentIndexCmd;
+import org.alfresco.indexing.shared.opensearch.request.ContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.opensearch.request.ContentRequestBuilder;
 
 class ContentRequestBuilderTest
@@ -59,7 +63,7 @@ class ContentRequestBuilderTest
     private static final String ENCODED_TR_STATUS = "cm%3Acontent%2Etr_status";
 
     private final ElasticsearchProperties elasticsearchProperties = mock();
-    private final ContentRequestBuilder requestBuilder = new ContentRequestBuilder(elasticsearchProperties);
+    private final ContentRequestBuilder requestBuilder = new ContentRequestBuilder(elasticsearchProperties, ContentDerivedFieldsProvider.NONE);
 
     @BeforeEach
     void setUp()
@@ -77,7 +81,7 @@ class ContentRequestBuilderTest
         var updateRequest = requestBuilder.createUpsertRequest(contentIndexCmd);
         // then
         assertScriptCorrect(updateRequest, expectedUpdateMapping.keySet(), expectedRemoveMapping);
-        Assertions.assertThat(updateRequest.upsert())
+        assertThat(updateRequest.upsert())
                 .isEqualTo(expectedUpdateMapping);
     }
 
@@ -125,5 +129,91 @@ class ContentRequestBuilderTest
         assertEquals(RETRY_COUNT, updateRequest.retryOnConflict());
         assertEquals(testNodeId, updateRequest.id());
         assertNull(updateRequest.refresh());
+    }
+
+    @Test
+    @DisplayName("fields derived from the content are written with the text")
+    void shouldWriteDerivedFieldsWithText()
+    {
+        var builder = builderWith(TestContentDerivedFieldsProvider.returningBoth());
+
+        var updateRequest = builder.createUpsertRequest(ContentIndexCmd.withTextScript("id", 1000L, "test content"));
+
+        Map<String, Object> expected = Map.of(CONTENT_INDEXING_LAST_UPDATE, 1000L, ENCODED_CONTENT, "test content", DERIVED_A, "a", DERIVED_B, "b");
+        assertScriptCorrect(updateRequest, expected.keySet(), Set.of(ENCODED_TR_EX, ENCODED_TR_STATUS));
+        assertThat(updateRequest.upsert()).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("derived fields not returned for the new text are removed, so no stale value is kept")
+    void shouldRemoveDerivedFieldsNotReturned()
+    {
+        var builder = builderWith(TestContentDerivedFieldsProvider.returning(Map.of(DERIVED_A, "a")));
+
+        var updateRequest = builder.createUpsertRequest(ContentIndexCmd.withTextScript("id", 1000L, "test content"));
+
+        assertScriptCorrect(updateRequest, Set.of(CONTENT_INDEXING_LAST_UPDATE, ENCODED_CONTENT, DERIVED_A),
+                Set.of(ENCODED_TR_EX, ENCODED_TR_STATUS, DERIVED_B));
+    }
+
+    @Test
+    @DisplayName("an empty result removes all derived fields")
+    void shouldRemoveAllDerivedFieldsWhenNoneReturned()
+    {
+        var builder = builderWith(TestContentDerivedFieldsProvider.returning(Map.of()));
+
+        var updateRequest = builder.createUpsertRequest(ContentIndexCmd.withTextScript("id", 1000L, "test content"));
+
+        assertScriptCorrect(updateRequest, Set.of(CONTENT_INDEXING_LAST_UPDATE, ENCODED_CONTENT),
+                Set.of(ENCODED_TR_EX, ENCODED_TR_STATUS, DERIVED_A, DERIVED_B));
+        assertThat(updateRequest.upsert())
+                .isEqualTo(Map.of(CONTENT_INDEXING_LAST_UPDATE, 1000L, ENCODED_CONTENT, "test content"));
+    }
+
+    @Test
+    @DisplayName("a failing provider does not prevent the content from being indexed, and its fields are removed")
+    void shouldIndexTextWhenProviderFails()
+    {
+        var builder = builderWith(TestContentDerivedFieldsProvider.failing());
+
+        var updateRequest = builder.createUpsertRequest(ContentIndexCmd.withTextScript("id", 1000L, "test content"));
+
+        assertScriptCorrect(updateRequest, Set.of(CONTENT_INDEXING_LAST_UPDATE, ENCODED_CONTENT),
+                Set.of(ENCODED_TR_EX, ENCODED_TR_STATUS, DERIVED_A, DERIVED_B));
+        assertThat(updateRequest.upsert())
+                .isEqualTo(Map.of(CONTENT_INDEXING_LAST_UPDATE, 1000L, ENCODED_CONTENT, "test content"));
+    }
+
+    @Test
+    @DisplayName("fields the provider does not own and null values are ignored")
+    void shouldIgnoreNotOwnedFieldsAndNullValues()
+    {
+        var values = new HashMap<String, Object>();
+        values.put(DERIVED_A, null);
+        values.put("NOT_OWNED", "x");
+        var builder = builderWith(TestContentDerivedFieldsProvider.returning(values));
+
+        var updateRequest = builder.createUpsertRequest(ContentIndexCmd.withTextScript("id", 1000L, "test content"));
+
+        assertThat(updateRequest.upsert())
+                .isEqualTo(Map.of(CONTENT_INDEXING_LAST_UPDATE, 1000L, ENCODED_CONTENT, "test content"));
+    }
+
+    @Test
+    @DisplayName("a transformation failure removes the derived fields together with the text")
+    void shouldRemoveDerivedFieldsOnTransformationFailure()
+    {
+        var builder = builderWith(TestContentDerivedFieldsProvider.returningBoth());
+
+        var updateRequest = builder.createUpsertRequest(
+                ContentIndexCmd.withExceptionScript("id", 1000L, TransformStatus.TRANSFORM_FAILED, "error"));
+
+        assertScriptCorrect(updateRequest, Set.of(CONTENT_INDEXING_LAST_UPDATE, ENCODED_TR_EX, ENCODED_TR_STATUS),
+                Set.of(ENCODED_CONTENT, DERIVED_A, DERIVED_B));
+    }
+
+    private ContentRequestBuilder builderWith(ContentDerivedFieldsProvider provider)
+    {
+        return new ContentRequestBuilder(elasticsearchProperties, provider);
     }
 }

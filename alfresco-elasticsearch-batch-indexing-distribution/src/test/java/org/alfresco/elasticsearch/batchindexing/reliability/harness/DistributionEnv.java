@@ -55,6 +55,12 @@ public final class DistributionEnv
         return requireSystemProperty("batch-indexing.version");
     }
 
+    /** Elasticsearch image tag, from {@code dist.elasticsearch.version} in the root pom. */
+    public static String elasticsearchImageTag()
+    {
+        return requireSystemProperty("dist.elasticsearch.version");
+    }
+
     /** Jolokia JVM agent jar copied by the {@code reliability-tests} profile. */
     public static Path jolokiaAgentPath()
     {

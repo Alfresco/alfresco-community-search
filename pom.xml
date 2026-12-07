@@ -43,7 +43,7 @@
         <dist.transform.core.version>5.5.0</dist.transform.core.version>
 
         <dist.activemq.docker.tag>6.2-jre17-rockylinux8</dist.activemq.docker.tag>
-        <dist.elasticsearch.version>8.17.0</dist.elasticsearch.version>
+        <dist.elasticsearch.version>9.5.7</dist.elasticsearch.version>
         <opensearch-java.version>3.11.0</opensearch-java.version>
         <opensearch-rest-client.version>3.10.1</opensearch-rest-client.version>
         <spring-retry.version>2.0.13</spring-retry.version>
@@ -260,6 +260,11 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${maven-surefire-plugin.version}</version>
+                    <configuration>
+                        <systemPropertyVariables>
+                            <dist.elasticsearch.version>${dist.elasticsearch.version}</dist.elasticsearch.version>
+                        </systemPropertyVariables>
+                    </configuration>
                 </plugin>
                 <!-- Retains method parameter names. Spring falls back to matching a bean name
                      against the injection-point name when several candidates share a type, so
@@ -277,6 +282,11 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>${maven-failsafe-plugin.version}</version>
+                    <configuration>
+                        <systemPropertyVariables>
+                            <dist.elasticsearch.version>${dist.elasticsearch.version}</dist.elasticsearch.version>
+                        </systemPropertyVariables>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.jacoco</groupId>

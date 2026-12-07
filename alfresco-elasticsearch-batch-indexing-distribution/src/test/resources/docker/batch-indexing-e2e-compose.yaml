@@ -17,7 +17,7 @@ services:
       - ${ALFRESCO_DUMP_SQL_PATH}:/docker-entrypoint-initdb.d/alfresco-dump.sql:ro
 
   elasticsearch:
-    image: elasticsearch:8.17.3
+    image: elasticsearch:${ELASTICSEARCH_TAG}
     mem_limit: 2g
     environment:
       - xpack.security.enabled=false

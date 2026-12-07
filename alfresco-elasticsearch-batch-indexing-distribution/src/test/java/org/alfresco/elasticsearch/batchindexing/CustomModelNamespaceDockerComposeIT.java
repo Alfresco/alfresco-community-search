@@ -109,6 +109,7 @@ class CustomModelNamespaceDockerComposeIT
 
         environment = new ComposeContainer(composeFile)
                 .withEnv("BATCH_INDEXING_TAG", batchIndexingTag)
+                .withEnv("ELASTICSEARCH_TAG", System.getProperty("dist.elasticsearch.version"))
                 .withEnv("ALFRESCO_COMMUNITY_TAG", System.getProperty("alfresco.community.version", "26.2.0"))
                 .withEnv("POSTGRES_DRIVER_PATH", findPostgresDriver().getAbsolutePath())
                 .withLogConsumer(BATCH_INDEXING_SERVICE, new Slf4jLogConsumer(LOG).withPrefix("batch-indexing"))

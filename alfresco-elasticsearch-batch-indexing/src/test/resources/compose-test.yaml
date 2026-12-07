@@ -176,6 +176,7 @@ services:
       start_period: 30s
   activemq:
     image: alfresco/alfresco-activemq:6.2.9-jre17-rockylinux8
+    mem_limit: 1g
     environment:
       ACTIVEMQ_ADMIN_LOGIN: admin
       ACTIVEMQ_ADMIN_PASSWORD: admin

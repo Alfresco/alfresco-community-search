@@ -99,6 +99,7 @@ public class BatchIndexingDockerComposeIT
 
         environment = new ComposeContainer(composeFile)
                 .withEnv("BATCH_INDEXING_TAG", batchIndexingTag)
+                .withEnv("ELASTICSEARCH_TAG", System.getProperty("dist.elasticsearch.version"))
                 .withEnv("ALFRESCO_DUMP_SQL_PATH", DUMP_SQL_PATH.toString())
                 .withEnv("POSTGRES_DRIVER_PATH", postgresDriver.getAbsolutePath())
                 .withLogConsumer(BATCH_INDEXING_SERVICE, new Slf4jLogConsumer(LOG).withPrefix("batch-indexing"))

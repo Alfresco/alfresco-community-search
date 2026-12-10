@@ -34,12 +34,25 @@ import org.testcontainers.utility.DockerImageName;
 public class ElasticsearchContainerApplicationContextInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext>
 {
 
+    public static final String ELASTICSEARCH_VERSION = loadElasticsearchVersion();
+
     public static ElasticsearchContainer elasticsearchContainer = new ElasticsearchContainer(
-            DockerImageName.parse("docker.elastic.co/elasticsearch/elasticsearch:" + "8.17.0")
+            DockerImageName.parse("docker.elastic.co/elasticsearch/elasticsearch:" + ELASTICSEARCH_VERSION)
                     .asCompatibleSubstituteFor("docker.elastic.co/elasticsearch/elasticsearch"))
                             .withEnv("xpack.security.enabled", "false")
                             .withEnv("ES_JAVA_OPTS", "-Xms2g -Xmx2g")
                             .withReuse(true);
+
+    private static String loadElasticsearchVersion()
+    {
+        String version = System.getProperty("dist.elasticsearch.version");
+        if (version == null || version.isBlank())
+        {
+            throw new IllegalStateException(
+                    "System property 'dist.elasticsearch.version' must be set (configured for surefire/failsafe in the root pom)");
+        }
+        return version;
+    }
 
     public static String getHttpHostAddressProperty()
     {

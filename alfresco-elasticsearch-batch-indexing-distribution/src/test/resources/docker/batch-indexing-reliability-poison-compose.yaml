@@ -20,7 +20,7 @@ services:
       - ${POISON_SQL_PATH}:/docker-entrypoint-initdb.d/zz-poison.sql:ro
 
   elasticsearch:
-    image: elasticsearch:8.17.3
+    image: elasticsearch:${ELASTICSEARCH_TAG}
     mem_limit: 2g
     environment:
       - xpack.security.enabled=false

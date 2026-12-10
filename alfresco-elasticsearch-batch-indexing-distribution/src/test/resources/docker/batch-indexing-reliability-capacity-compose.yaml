@@ -20,7 +20,7 @@ services:
       - ${POSTGRES_SEQ_SYNC_PATH}:/docker-entrypoint-initdb.d/zz-bump-sequences.sql:ro
 
   elasticsearch:
-    image: elasticsearch:8.17.3
+    image: elasticsearch:${ELASTICSEARCH_TAG}
     mem_limit: 2g
     environment:
       - xpack.security.enabled=false

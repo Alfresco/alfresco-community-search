@@ -168,6 +168,7 @@ public final class ReliabilityStack implements AutoCloseable
         {
             ComposeContainer environment = new ComposeContainer(composeFiles.toArray(File[]::new))
                     .withEnv("BATCH_INDEXING_TAG", DistributionEnv.batchIndexingImageTag())
+                    .withEnv("ELASTICSEARCH_TAG", DistributionEnv.elasticsearchImageTag())
                     .withLogConsumer(BATCH_INDEXING_SERVICE,
                             new Slf4jLogConsumer(log).withPrefix("batch-indexing"))
                     .withExposedService(ELASTICSEARCH_SERVICE, ELASTICSEARCH_PORT,

@@ -53,6 +53,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
+import org.alfresco.indexing.shared.ElasticsearchContainerApplicationContextInitializer;
 import org.alfresco.indexing.shared.ElasticsearchProperties;
 import org.alfresco.indexing.shared.TestContentDerivedFieldsProvider;
 import org.alfresco.indexing.shared.TransformStatus;
@@ -83,7 +84,7 @@ class ContentExclusionClearIT
 
     @Container
     private static final ElasticsearchContainer ELASTICSEARCH = new ElasticsearchContainer(
-            DockerImageName.parse("docker.elastic.co/elasticsearch/elasticsearch:8.17.0")
+            DockerImageName.parse("docker.elastic.co/elasticsearch/elasticsearch:" + ElasticsearchContainerApplicationContextInitializer.ELASTICSEARCH_VERSION)
                     .asCompatibleSubstituteFor("docker.elastic.co/elasticsearch/elasticsearch"))
                             .withEnv("xpack.security.enabled", "false")
                             .withEnv("ES_JAVA_OPTS", "-Xms1g -Xmx1g");

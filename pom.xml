@@ -33,7 +33,7 @@
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <licenseName>community</licenseName>
         <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
-        <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
+        <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
 
         <!-- Alfresco dependencies -->
         <acs.event.model.version>1.2.0</acs.event.model.version>

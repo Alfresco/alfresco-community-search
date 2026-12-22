@@ -207,6 +207,7 @@ public class ContinuousReindexingService implements SmartLifecycle
         {
             JobExecution jobExecution = jobLauncher.run(reindexByDateJob,
                     new JobParametersBuilder()
+                            .addLong("withAcl", 1L)
                             .addLong("fromTime", fromEpochMs)
                             .addLong("toTime", toEpochMs)
                             .addLong("run.id", System.currentTimeMillis())

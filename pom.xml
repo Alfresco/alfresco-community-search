@@ -37,7 +37,7 @@
 
         <!-- Alfresco dependencies -->
         <acs.event.model.version>1.2.0</acs.event.model.version>
-        <alfresco.database.connector.version>1.9.0-A.1-SNAPSHOT</alfresco.database.connector.version>
+        <alfresco.database.connector.version>1.9.0-A.1</alfresco.database.connector.version>
         <dist.share.version>26.3.0-A.11</dist.share.version>
         <dist.postgres.version>16.6</dist.postgres.version>
         <dist.transform.core.version>5.6.0-A.3</dist.transform.core.version>

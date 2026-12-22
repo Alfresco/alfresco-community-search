@@ -29,18 +29,20 @@ import static java.util.Optional.of;
 
 import java.util.Collection;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.batch.infrastructure.item.ItemProcessor;
 
 import org.alfresco.indexing.shared.config.FilteringConfig;
+import org.alfresco.indexing.shared.utils.RepoEventCloneUtils;
 import org.alfresco.reindexing.model.ReindexingEvent;
 import org.alfresco.repo.event.v1.model.DataAttributes;
 import org.alfresco.repo.event.v1.model.NodeResource;
 import org.alfresco.repo.event.v1.model.RepoEvent;
 
 /**
- * {@link ItemProcessor} that filters out {@link RepoEvent}s if any of the aspects is present inside the given {@link FilteringConfig}
+ * {@link ItemProcessor} that filters out {@link RepoEvent}s if any of the aspects is present inside the given {@link FilteringConfig}, and removes the configured stripped aspects from the remaining ones.
  */
 public class ReindexEventNodeAspectFilterProcessor implements ItemProcessor<ReindexingEvent, ReindexingEvent>
 {
@@ -57,7 +59,20 @@ public class ReindexEventNodeAspectFilterProcessor implements ItemProcessor<Rein
     {
         return of(repoEvent)
                 .filter(this::hasAllowedAspects)
+                .map(this::withoutStrippedAspects)
                 .orElse(null);
+    }
+
+    private ReindexingEvent withoutStrippedAspects(ReindexingEvent reindexingEvent)
+    {
+        Set<String> aspectsToRemove = getAspectNames(reindexingEvent.getData().getResource()).stream()
+                .filter(filteringConfig::isStrippedAspect)
+                .collect(Collectors.toSet());
+        if (aspectsToRemove.isEmpty())
+        {
+            return reindexingEvent;
+        }
+        return reindexingEvent.withRepoEvent(RepoEventCloneUtils.withFilteredAspects(reindexingEvent.getRepoEvent(), aspectsToRemove));
     }
 
     private boolean hasAllowedAspects(ReindexingEvent repoEvent)

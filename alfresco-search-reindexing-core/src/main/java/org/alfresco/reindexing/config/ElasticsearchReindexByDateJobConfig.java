@@ -144,10 +144,12 @@ public class ElasticsearchReindexByDateJobConfig extends ElasticsearchReindexVal
             AlfrescoMetadataRepository metadataRepository,
             ObjectProvider<PageReadFailureListener> pageReadFailureListenerProvider,
             @Value("#{jobParameters['fromTime']}") Long fromTimeEpochMs,
-            @Value("#{jobParameters['toTime']}") Long toTimeEpochMs)
+            @Value("#{jobParameters['toTime']}") Long toTimeEpochMs,
+            @Value("#{jobParameters['withAcl']}") Long withAclChanges)
     {
         final LocalDateTime from;
         final LocalDateTime to;
+        final boolean withAcl = withAclChanges != null && withAclChanges == 1L;
         if (fromTimeEpochMs != null && toTimeEpochMs != null)
         {
             // Continuous mode: ContinuousReindexingService passes a per-cycle window.
@@ -160,12 +162,13 @@ public class ElasticsearchReindexByDateJobConfig extends ElasticsearchReindexVal
             from = reindexingProperties.getFromTime();
             to = reindexingProperties.getToTime();
         }
+
         validateTimeBounds(from, to);
 
         log.info("Reindexing by date bounds: {} - {}", from, to);
 
         return AlfrescoPagingItemReaderBuilder
-                .forTimestampRange(from, to)
+                .forTimestampRange(from, to, withAcl)
                 .name("reindexingByDateReader")
                 .metadataRepository(metadataRepository)
                 .pageSize(reindexingProperties.getPageSize())

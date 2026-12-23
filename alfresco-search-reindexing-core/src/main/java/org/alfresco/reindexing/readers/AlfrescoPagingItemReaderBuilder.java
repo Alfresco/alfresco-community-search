@@ -139,7 +139,7 @@ public class AlfrescoPagingItemReaderBuilder
             if (timestampRange.isPresent())
             {
                 var range = timestampRange.get();
-                return new AlfrescoPagingItemReaderByTimestamp(metadataRepository, range.getBegin(), range.getEnd(), nodeParams.withAcl());
+                return new AlfrescoPagingItemReaderByTimestamp(metadataRepository, range.getBegin(), range.getEnd(),pageReadFailureListener, nodeParams.withAcl());
             }
         }
 

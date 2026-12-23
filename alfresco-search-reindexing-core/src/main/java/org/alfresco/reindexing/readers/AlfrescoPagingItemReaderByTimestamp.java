@@ -59,9 +59,9 @@ public class AlfrescoPagingItemReaderByTimestamp extends AbstractAlfrescoNodeRea
         this(metadataRepository, fromTs, toTs, null,false);
     }
 
-    public AlfrescoPagingItemReaderByTimestamp(AlfrescoMetadataRepository metadataRepository, long fromTs, long toTs, boolean withAclEnabled)
+    public AlfrescoPagingItemReaderByTimestamp(AlfrescoMetadataRepository metadataRepository, long fromTs, long toTs, PageReadFailureListener pageReadFailureListener)
     {
-        this(metadataRepository, fromTs, toTs, null,withAclEnabled);
+        this(metadataRepository, fromTs, toTs, pageReadFailureListener, false);
     }
 
     public AlfrescoPagingItemReaderByTimestamp(AlfrescoMetadataRepository metadataRepository, long fromTs, long toTs, PageReadFailureListener pageReadFailureListener,boolean withAclEnabled)

@@ -63,7 +63,7 @@ public class AlfrescoPagingItemReaderBuilder
 
     public static AlfrescoPagingItemReaderBuilder forTimestampRange(LocalDateTime from, LocalDateTime to)
     {
-        return forTimestampRange(from, to,false);
+        return forTimestampRange(from, to, false);
     }
 
     public static AlfrescoPagingItemReaderBuilder forTimestampRange(LocalDateTime from, LocalDateTime to, boolean withAcl)
@@ -73,7 +73,7 @@ public class AlfrescoPagingItemReaderBuilder
         final long fromTs = from.toInstant(ZoneOffset.UTC).toEpochMilli();
         final long toTs = to.toInstant(ZoneOffset.UTC).toEpochMilli();
 
-        builder.nodeParams = ((withAcl) ? NodeParams.searchByTimestampRangeWithAclChange(fromTs,toTs)  : NodeParams.searchByTimestampRange(fromTs, toTs)).withArchive(true);
+        builder.nodeParams = ((withAcl) ? NodeParams.searchByTimestampRangeWithAclChange(fromTs, toTs) : NodeParams.searchByTimestampRange(fromTs, toTs)).withArchive(true);
 
         return builder;
     }
@@ -139,7 +139,7 @@ public class AlfrescoPagingItemReaderBuilder
             if (timestampRange.isPresent())
             {
                 var range = timestampRange.get();
-                return new AlfrescoPagingItemReaderByTimestamp(metadataRepository, range.getBegin(), range.getEnd(),pageReadFailureListener, nodeParams.withAcl());
+                return new AlfrescoPagingItemReaderByTimestamp(metadataRepository, range.getBegin(), range.getEnd(), pageReadFailureListener, nodeParams.withAcl());
             }
         }
 

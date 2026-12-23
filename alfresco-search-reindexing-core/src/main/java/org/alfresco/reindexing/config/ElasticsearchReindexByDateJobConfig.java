@@ -168,7 +168,7 @@ public class ElasticsearchReindexByDateJobConfig extends ElasticsearchReindexVal
         log.info("Reindexing by date bounds: {} - {}", from, to);
 
         return AlfrescoPagingItemReaderBuilder
-                .forTimestampRange(from, to,withAcl)
+                .forTimestampRange(from, to, withAcl)
                 .name("reindexingByDateReader")
                 .metadataRepository(metadataRepository)
                 .pageSize(reindexingProperties.getPageSize())

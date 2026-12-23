@@ -56,7 +56,7 @@ public class AlfrescoPagingItemReaderByTimestamp extends AbstractAlfrescoNodeRea
 
     public AlfrescoPagingItemReaderByTimestamp(AlfrescoMetadataRepository metadataRepository, long fromTs, long toTs)
     {
-        this(metadataRepository, fromTs, toTs, null,false);
+        this(metadataRepository, fromTs, toTs, null, false);
     }
 
     public AlfrescoPagingItemReaderByTimestamp(AlfrescoMetadataRepository metadataRepository, long fromTs, long toTs, PageReadFailureListener pageReadFailureListener)
@@ -64,7 +64,7 @@ public class AlfrescoPagingItemReaderByTimestamp extends AbstractAlfrescoNodeRea
         this(metadataRepository, fromTs, toTs, pageReadFailureListener, false);
     }
 
-    public AlfrescoPagingItemReaderByTimestamp(AlfrescoMetadataRepository metadataRepository, long fromTs, long toTs, PageReadFailureListener pageReadFailureListener,boolean withAclEnabled)
+    public AlfrescoPagingItemReaderByTimestamp(AlfrescoMetadataRepository metadataRepository, long fromTs, long toTs, PageReadFailureListener pageReadFailureListener, boolean withAclEnabled)
     {
         super(metadataRepository, pageReadFailureListener);
         this.fromTimestampInclusive = fromTs;
@@ -88,13 +88,13 @@ public class AlfrescoPagingItemReaderByTimestamp extends AbstractAlfrescoNodeRea
 
             // Combine timestamp filter with ID range for keyset pagination
             // The database connector will filter by both timestamp AND id > lastId
-            params = (withAclEnabled ? NodeParams.searchByTimestampRangeWithAclChange(fromTimestampInclusive,toTimestampExclusive) : NodeParams.searchByTimestampRange(fromTimestampInclusive, toTimestampExclusive))
-                     .withIdRange(lastId + 1, Long.MAX_VALUE);
+            params = (withAclEnabled ? NodeParams.searchByTimestampRangeWithAclChange(fromTimestampInclusive, toTimestampExclusive) : NodeParams.searchByTimestampRange(fromTimestampInclusive, toTimestampExclusive))
+                    .withIdRange(lastId + 1, Long.MAX_VALUE);
         }
         else
         {
             // First page: just use timestamp range
-            params = withAclEnabled ? NodeParams.searchByTimestampRangeWithAclChange(fromTimestampInclusive,toTimestampExclusive) : NodeParams.searchByTimestampRange(fromTimestampInclusive, toTimestampExclusive);
+            params = withAclEnabled ? NodeParams.searchByTimestampRangeWithAclChange(fromTimestampInclusive, toTimestampExclusive) : NodeParams.searchByTimestampRange(fromTimestampInclusive, toTimestampExclusive);
         }
 
         // Always use page=0, which means OFFSET=0 for optimal performance

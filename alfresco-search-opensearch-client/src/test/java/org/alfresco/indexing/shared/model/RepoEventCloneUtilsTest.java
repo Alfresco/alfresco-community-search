@@ -28,6 +28,7 @@ package org.alfresco.indexing.shared.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.alfresco.repo.event.v1.model.EventType.NODE_CREATED;
+import static org.alfresco.repo.event.v1.model.EventType.NODE_UPDATED;
 
 import java.io.Serializable;
 import java.util.List;
@@ -116,6 +117,94 @@ class RepoEventCloneUtilsTest
                 .isSameAs(srcEvent)
                 .extracting(event -> event.getData().getResource().getProperties())
                 .isNull();
+    }
+
+    @Test
+    void shouldRemovePropertiesBefore()
+    {
+        // given
+        RepoEvent<EventData<NodeResource>> srcEvent = updateEvent(
+                Map.of("changedProp", "newValue", "anotherProp", "newValue"),
+                Map.of("changedProp", "oldValue", "anotherProp", "oldValue"));
+
+        // when
+        var updatedEvent = RepoEventCloneUtils.withFilteredPropsBefore(srcEvent, Set.of("changedProp"));
+
+        // then
+        assertThat(updatedEvent)
+                .usingRecursiveComparison()
+                .ignoringFields("data.resourceBefore.properties")
+                .isEqualTo(srcEvent);
+        assertThat(updatedEvent.getData().getResourceBefore().getProperties())
+                .isNotSameAs(srcEvent.getData().getResourceBefore().getProperties())
+                .containsOnly(Map.entry("anotherProp", "oldValue"));
+    }
+
+    @Test
+    void shouldIgnoreWhenPropertiesBeforeDoNotExist()
+    {
+        // given
+        RepoEvent<EventData<NodeResource>> srcEvent = repoEventWithProperties(Map.of("existingProp", "existingValue"));
+
+        // when
+        var updatedEvent = RepoEventCloneUtils.withFilteredPropsBefore(srcEvent, Set.of("existingProp"));
+
+        // then
+        assertThat(updatedEvent).isSameAs(srcEvent);
+    }
+
+    @Test
+    void shouldRemoveAspects()
+    {
+        // given
+        RepoEvent<EventData<NodeResource>> srcEvent = repoEventWithAspects(Set.of("existingAspect", "aspectToRemove"));
+
+        // when
+        var updatedEvent = RepoEventCloneUtils.withFilteredAspects(srcEvent, Set.of("aspectToRemove"));
+
+        // then
+        assertThat(updatedEvent)
+                .usingRecursiveComparison()
+                .ignoringFields("data.resource.aspectNames")
+                .isEqualTo(srcEvent);
+        assertThat(updatedEvent.getData().getResource().getAspectNames())
+                .containsExactly("existingAspect");
+    }
+
+    @Test
+    void shouldIgnoreUnexistedAspects()
+    {
+        // given
+        RepoEvent<EventData<NodeResource>> srcEvent = repoEventWithAspects(Set.of("existingAspect"));
+
+        // when
+        var updatedEvent = RepoEventCloneUtils.withFilteredAspects(srcEvent, Set.of("alreadyUnexistedAspect"));
+
+        // then
+        assertThat(updatedEvent).isSameAs(srcEvent);
+    }
+
+    private RepoEvent<EventData<NodeResource>> updateEvent(Map<String, Serializable> properties, Map<String, Serializable> propertiesBefore)
+    {
+        EventData<NodeResource> data = EventData.<NodeResource> builder()
+                .setResource(NodeResource.builder().setProperties(properties).setSecondaryParents(List.of()).build())
+                .setResourceBefore(NodeResource.builder().setProperties(propertiesBefore).setSecondaryParents(List.of()).build())
+                .build();
+        return RepoEvent.<EventData<NodeResource>> builder()
+                .setType(NODE_UPDATED.getType())
+                .setData(data)
+                .build();
+    }
+
+    private RepoEvent<EventData<NodeResource>> repoEventWithAspects(Set<String> aspects)
+    {
+        EventData<NodeResource> data = EventData.<NodeResource> builder()
+                .setResource(NodeResource.builder().setAspectNames(aspects).setSecondaryParents(List.of()).build())
+                .build();
+        return RepoEvent.<EventData<NodeResource>> builder()
+                .setType(NODE_CREATED.getType())
+                .setData(data)
+                .build();
     }
 
     private RepoEvent<EventData<NodeResource>> repoEventWithProperties(Map<String, Serializable> properties)

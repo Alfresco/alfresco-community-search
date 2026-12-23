@@ -77,6 +77,12 @@ public class ElasticsearchConstants
     public static final String OWNER_PROPERTY_NAME = "cm:owner";
     public static final String TYPE_STORE_ROOT = "sys:store_root";
     public static final String TYPE_DELETED = "sys:deleted";
+    public static final String NODE_UUID = "sys:node-uuid";
+    public static final String STORE_PROTOCOL = "sys:store-protocol";
+    public static final String STORE_IDENTIFIER = "sys:store-identifier";
+    public static final String LOCALE = "sys:locale";
+    public static final String ASPECT_REFERENCEABLE = "sys:referenceable";
+    public static final String ASPECT_LOCALIZED = "sys:localized";
 
     // Other
     public static final String CM_CATEGORY_ROOT = "/cm:categoryRoot/cm:generalclassifiable/";

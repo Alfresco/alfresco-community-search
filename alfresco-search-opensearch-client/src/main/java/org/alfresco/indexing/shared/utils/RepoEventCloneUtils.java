@@ -28,6 +28,7 @@ package org.alfresco.indexing.shared.utils;
 import java.io.Serializable;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -72,6 +73,32 @@ public class RepoEventCloneUtils
                 .orElse(srcEvent);
     }
 
+    /**
+     * Method that clones event with the state before the change ({@link EventData#getResourceBefore()}) modified by removing given {@link NodeResource} properties.
+     */
+    public static RepoEvent<EventData<NodeResource>> withFilteredPropsBefore(
+            RepoEvent<EventData<NodeResource>> srcEvent,
+            Collection<String> propsToRemove)
+    {
+        return Optional.of(srcEvent)
+                .filter(RepoEventCloneUtils::hasPropertiesBefore)
+                .map(propBeforeRemover(propsToRemove))
+                .orElse(srcEvent);
+    }
+
+    /**
+     * Method that clones event with state modified by removing given {@link NodeResource} aspects.
+     */
+    public static RepoEvent<EventData<NodeResource>> withFilteredAspects(
+            RepoEvent<EventData<NodeResource>> srcEvent,
+            Collection<String> aspectsToRemove)
+    {
+        return Optional.of(srcEvent)
+                .filter(RepoEventCloneUtils::hasAspects)
+                .map(aspectRemover(aspectsToRemove))
+                .orElse(srcEvent);
+    }
+
     private static UnaryOperator<RepoEvent<EventData<NodeResource>>> propAdder(Map<String, Serializable> additionalProperties)
     {
         return event -> {
@@ -96,6 +123,46 @@ public class RepoEventCloneUtils
         };
     }
 
+    private static UnaryOperator<RepoEvent<EventData<NodeResource>>> propBeforeRemover(Collection<String> propsToRemove)
+    {
+        return event -> {
+            log.trace("Removing properties before the change: srcEvent={}, propsToRemove={}", event, propsToRemove);
+            var resourceBefore = event.getData().getResourceBefore();
+            var props = new HashMap<>(resourceBefore.getProperties());
+            var wasFiltered = props.keySet().removeAll(propsToRemove);
+            if (wasFiltered)
+            {
+                var nodeResourceBefore = resourceBefore.toBuilder()
+                        .setProperties(props)
+                        .build();
+                return buildEvent(event, event.getData().toBuilder()
+                        .setResourceBefore(nodeResourceBefore)
+                        .build());
+            }
+            return event;
+        };
+    }
+
+    private static UnaryOperator<RepoEvent<EventData<NodeResource>>> aspectRemover(Collection<String> aspectsToRemove)
+    {
+        return event -> {
+            log.trace("Removing aspects: srcEvent={}, aspectsToRemove={}", event, aspectsToRemove);
+            var resource = event.getData().getResource();
+            var aspects = new LinkedHashSet<>(resource.getAspectNames());
+            var wasFiltered = aspects.removeAll(aspectsToRemove);
+            if (wasFiltered)
+            {
+                var nodeResource = resource.toBuilder()
+                        .setAspectNames(aspects)
+                        .build();
+                return buildEvent(event, event.getData().toBuilder()
+                        .setResource(nodeResource)
+                        .build());
+            }
+            return event;
+        };
+    }
+
     private static Map<String, Serializable> retrieveProps(RepoEvent<EventData<NodeResource>> repoEvent)
     {
         return new HashMap<>(repoEvent.getData().getResource().getProperties());
@@ -111,6 +178,13 @@ public class RepoEventCloneUtils
         var eventData = repoEvent.getData().toBuilder()
                 .setResource(nodeResource)
                 .build();
+        return buildEvent(repoEvent, eventData);
+    }
+
+    private static RepoEvent<EventData<NodeResource>> buildEvent(
+            RepoEvent<EventData<NodeResource>> repoEvent,
+            EventData<NodeResource> eventData)
+    {
         var newRepoEvent = repoEvent.toBuilder()
                 .setData(eventData)
                 .build();
@@ -124,6 +198,24 @@ public class RepoEventCloneUtils
                 .map(RepoEvent::getData)
                 .map(EventData::getResource)
                 .map(NodeResource::getProperties)
+                .isPresent();
+    }
+
+    private static boolean hasPropertiesBefore(RepoEvent<EventData<NodeResource>> event)
+    {
+        return Optional.of(event)
+                .map(RepoEvent::getData)
+                .map(EventData::getResourceBefore)
+                .map(NodeResource::getProperties)
+                .isPresent();
+    }
+
+    private static boolean hasAspects(RepoEvent<EventData<NodeResource>> event)
+    {
+        return Optional.of(event)
+                .map(RepoEvent::getData)
+                .map(EventData::getResource)
+                .map(NodeResource::getAspectNames)
                 .isPresent();
     }
 }

@@ -78,6 +78,43 @@ class ReindexEventNodeAspectFilterProcessorTest
         assertThat(processed).isNotNull();
     }
 
+    @Test
+    void should_stripConfiguredAspects() throws Exception
+    {
+        FilteringConfig config = new FilteringConfig();
+        config.setNodeAspects(List.of("sys:hidden"));
+        config.setStrippedAspects(List.of("sys:archived", "sys:undeletable", "cm:titled"));
+
+        ReindexEventNodeAspectFilterProcessor processor = new ReindexEventNodeAspectFilterProcessor(config);
+
+        // given
+        ReindexingEvent reindexingEvent = eventWithAspects(Set.of("cm:titled", "cm:auditable", "sys:archived", "sys:undeletable"));
+
+        // when
+        ReindexingEvent processed = processor.process(reindexingEvent);
+
+        // then
+        assertThat(processed.getData().getResource().getAspectNames()).containsExactly("cm:auditable");
+    }
+
+    @Test
+    void should_keepAllAspects_when_noStrippedAspectsConfigured() throws Exception
+    {
+        FilteringConfig config = new FilteringConfig();
+        config.setNodeAspects(List.of("sys:hidden"));
+
+        ReindexEventNodeAspectFilterProcessor processor = new ReindexEventNodeAspectFilterProcessor(config);
+
+        // given
+        ReindexingEvent reindexingEvent = eventWithAspects(Set.of("cm:titled", "sys:archived"));
+
+        // when
+        ReindexingEvent processed = processor.process(reindexingEvent);
+
+        // then
+        assertThat(processed).isSameAs(reindexingEvent);
+    }
+
     private static ReindexingEvent eventWithAspects(Set<String> aspects)
     {
         NodeResource resource = NodeResource.builder().setNodeType("nodeType").setAspectNames(aspects).build();

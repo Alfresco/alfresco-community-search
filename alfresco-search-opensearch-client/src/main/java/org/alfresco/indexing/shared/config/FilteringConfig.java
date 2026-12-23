@@ -54,6 +54,11 @@ public class FilteringConfig
      */
     private List<String> nodeAspects;
 
+    /**
+     * Aspects removed from the event; the node itself is still indexed.
+     */
+    private List<String> strippedAspects;
+
     private List<String> fields;
 
     public boolean containsNodeType(String nodeType)
@@ -109,5 +114,20 @@ public class FilteringConfig
     public void setNodeAspects(List<String> nodeAspects)
     {
         this.nodeAspects = nodeAspects;
+    }
+
+    public boolean isStrippedAspect(String aspect)
+    {
+        return strippedAspects != null && strippedAspects.contains(aspect);
+    }
+
+    public List<String> getStrippedAspects()
+    {
+        return strippedAspects;
+    }
+
+    public void setStrippedAspects(List<String> strippedAspects)
+    {
+        this.strippedAspects = strippedAspects;
     }
 }

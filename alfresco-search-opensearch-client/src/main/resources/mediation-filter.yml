@@ -1,8 +1,11 @@
 mediation:
   nodeTypes:
+    - usr:user
   contentNodeTypes:
   nodeAspects:
     - sys:hidden
+  # Aspects removed from the event (the node is still indexed).
+  strippedAspects:
   fields:
     - cmis:changeToken
     - alfcmis:nodeRef
